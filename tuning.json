@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "params": [
+    {
+      "id": "pitchSpeedScale",
+      "label": "球速倍率",
+      "type": "number",
+      "value": 1.0,
+      "min": 0.7,
+      "max": 1.35,
+      "step": 0.05
+    },
+    {
+      "id": "sweetSpotWindowMs",
+      "label": "甜蜜點判定時間(ms)",
+      "type": "number",
+      "value": 115,
+      "min": 60,
+      "max": 200,
+      "step": 5
+    },
+    {
+      "id": "powerBoost",
+      "label": "擊球爆發力",
+      "type": "number",
+      "value": 1.05,
+      "min": 0.8,
+      "max": 1.4,
+      "step": 0.05
+    },
+    {
+      "id": "aimAssist",
+      "label": "瞄準輔助強度",
+      "type": "number",
+      "value": 0.45,
+      "min": 0,
+      "max": 0.85,
+      "step": 0.05
+    },
+    {
+      "id": "cameraFollow",
+      "label": "全壘打追蹤運鏡",
+      "type": "boolean",
+      "value": true
+    }
+  ],
+  "presets": {
+    "arcade": {
+      "label": "爽快街機",
+      "description": "較寬鬆的甜蜜點與更強擊球爆發力",
+      "values": { "pitchSpeedScale": 0.92, "sweetSpotWindowMs": 145, "powerBoost": 1.18, "aimAssist": 0.6 }
+    },
+    "pro": {
+      "label": "職棒挑戰",
+      "description": "標準職棒球速與精準揮棒判定",
+      "values": { "pitchSpeedScale": 1.05, "sweetSpotWindowMs": 100, "powerBoost": 1.02, "aimAssist": 0.35 }
+    },
+    "slugger": {
+      "label": "火球對決",
+      "description": "極速火球與高爆發全壘打",
+      "values": { "pitchSpeedScale": 1.22, "sweetSpotWindowMs": 85, "powerBoost": 1.25, "aimAssist": 0.25 }
+    }
+  }
+}

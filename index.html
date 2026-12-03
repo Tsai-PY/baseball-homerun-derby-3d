@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>全壘打大賽 3D · Home Run Derby</title>
+  <link rel="icon" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="3D 棒球全壘打大賽球場"></canvas>
+
+  <!-- Top Broadcast Scoreboard HUD -->
+  <header id="hud" aria-live="polite">
+    <div class="hud-left">
+      <div class="hud-badge hud-brand">⚾ 全壘打大賽</div>
+      <div class="hud-stat"><span class="label">全壘打</span><strong id="hud-hr">0</strong></div>
+      <div class="hud-stat"><span class="label">總分</span><strong id="hud-score">0</strong></div>
+      <div class="hud-stat"><span class="label">剩餘球數</span><strong id="hud-balls">10</strong></div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-stat hud-combo" id="hud-combo-wrap"><span class="label">連擊</span><strong id="hud-combo">x1</strong></div>
+      <div class="hud-stat"><span class="label">最遠</span><strong id="hud-best">0m</strong></div>
+      <button id="mute" type="button" class="icon-btn" aria-label="切換音效" title="切換音效 (M)">🔊</button>
+    </div>
+  </header>
+
+  <!-- Pitch Radar & Timing Indicator -->
+  <div id="radar-panel" class="hidden">
+    <div class="radar-type" id="radar-type">準備投球</div>
+    <div class="radar-speed" id="radar-speed">-- km/h</div>
+  </div>
+
+  <!-- Big Center Callout Banner (HOME RUN / PERFECT / FOUL / STRIKE) -->
+  <div id="callout" class="callout hidden" aria-live="assertive">
+    <div class="callout-main" id="callout-main">HOME RUN!</div>
+    <div class="callout-sub" id="callout-sub">138M · 176 km/h</div>
+  </div>
+
+  <!-- Quick Action Hint Bar (Bottom Left) -->
+  <div id="controls-hint" class="hidden">
+    <span>滑鼠移動瞄準</span> · <span>左鍵 / 空白鍵 揮棒</span> · <span>R 重開</span>
+  </div>
+
+  <!-- Start / Result Modal Card -->
+  <section id="card" class="card">
+    <div class="card-badge" id="card-badge">CHAMPIONSHIP DERBY</div>
+    <h1 id="card-title">全壘打大賽 3D</h1>
+    <p id="card-sub">瞄準好球帶，抓準甜蜜點把球轟出全壘打牆！10 球內轟出 3 支以上全壘打或 1,500 分即可奪冠。</p>
+
+    <div id="result-grid" class="result-grid hidden">
+      <div class="res-box"><span class="res-label">全壘打</span><strong id="res-hr">0</strong></div>
+      <div class="res-box"><span class="res-label">總得分</span><strong id="res-score">0</strong></div>
+      <div class="res-box"><span class="res-label">最遠距離</span><strong id="res-best">0m</strong></div>
+      <div class="res-box"><span class="res-label">評級</span><strong id="res-rank">A</strong></div>
+    </div>
+
+    <div class="mode-row" id="mode-row">
+      <button type="button" class="mode-btn active" data-mode="derby" id="mode-derby">🏆 10 球大賽</button>
+      <button type="button" class="mode-btn" data-mode="practice" id="mode-practice">⚾ 無限練習</button>
+    </div>
+
+    <div class="card-actions">
+      <button id="start" type="button" class="primary-btn">開始比賽 (空白鍵)</button>
+    </div>
+    <p class="card-tip">滑鼠 / 方向鍵瞄準好球帶 · 點擊畫面或按空白鍵揮棒</p>
+  </section>
+
+  <script type="module" src="./client.js"></script>
+</body>
+</html>
