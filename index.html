@@ -19,6 +19,7 @@
       <div class="hud-stat"><span class="label">剩餘球數</span><strong id="hud-balls">10</strong></div>
     </div>
     <div class="hud-right">
+      <button id="hud-char-btn" type="button" class="char-pill" title="切換打擊者角色 (C)">🤖 鋼彈</button>
       <div class="hud-stat hud-combo" id="hud-combo-wrap"><span class="label">連擊</span><strong id="hud-combo">x1</strong></div>
       <div class="hud-stat"><span class="label">最遠</span><strong id="hud-best">0m</strong></div>
       <button id="mute" type="button" class="icon-btn" aria-label="切換音效" title="切換音效 (M)">🔊</button>
@@ -39,7 +40,7 @@
 
   <!-- Quick Action Hint Bar (Bottom Left) -->
   <div id="controls-hint" class="hidden">
-    <span>滑鼠移動瞄準</span> · <span>左鍵 / 空白鍵 揮棒</span> · <span>R 重開</span>
+    <span>滑鼠移動瞄準</span> · <span>左鍵 / 空白鍵 揮棒</span> · <span>C 換角</span> · <span>R 重開</span>
   </div>
 
   <!-- Start / Result Modal Card -->
@@ -53,6 +54,24 @@
       <div class="res-box"><span class="res-label">總得分</span><strong id="res-score">0</strong></div>
       <div class="res-box"><span class="res-label">最遠距離</span><strong id="res-best">0m</strong></div>
       <div class="res-box"><span class="res-label">評級</span><strong id="res-rank">A</strong></div>
+    </div>
+
+    <div class="picker-label">選擇打擊角色（二選一）</div>
+    <div class="char-row" id="char-row">
+      <button type="button" class="char-card active" data-char="gundam" id="char-gundam">
+        <span class="char-icon">🤖</span>
+        <span class="char-info">
+          <strong>棒球鋼彈</strong>
+          <small>RX-78-2 全壘打王</small>
+        </span>
+      </button>
+      <button type="button" class="char-card" data-char="kid" id="char-kid">
+        <span class="char-icon">👦</span>
+        <span class="char-info">
+          <strong>OWL 小打者</strong>
+          <small>橘衣重砲少年</small>
+        </span>
+      </button>
     </div>
 
     <div class="mode-row" id="mode-row">

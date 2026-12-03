@@ -63,6 +63,9 @@ const elResRank = document.getElementById('res-rank');
 const elStart = document.getElementById('start');
 const elModeDerby = document.getElementById('mode-derby');
 const elModePractice = document.getElementById('mode-practice');
+const elCharGundam = document.getElementById('char-gundam');
+const elCharKid = document.getElementById('char-kid');
+const elHudCharBtn = document.getElementById('hud-char-btn');
 
 // Renderer & Scene
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -158,6 +161,24 @@ function setMode(mode) {
   state.mode = mode === 'practice' ? 'practice' : 'derby';
   elModeDerby.classList.toggle('active', state.mode === 'derby');
   elModePractice.classList.toggle('active', state.mode === 'practice');
+}
+
+function setCharacter(charKey) {
+  const key = charKey === 'kid' ? 'kid' : 'gundam';
+  state.character = key;
+  stadium.batter.setCharacter(key);
+  elCharGundam.classList.toggle('active', key === 'gundam');
+  elCharKid.classList.toggle('active', key === 'kid');
+  elHudCharBtn.textContent = key === 'gundam' ? '🤖 鋼彈' : '👦 小打者';
+  try { window.localStorage.setItem('hrd_character', key); } catch {}
+}
+
+// Restore saved character preference if available
+try {
+  const saved = window.localStorage.getItem('hrd_character');
+  setCharacter(saved === 'kid' ? 'kid' : 'gundam');
+} catch {
+  setCharacter('gundam');
 }
 
 function startGame() {
@@ -455,6 +476,8 @@ window.addEventListener('keydown', (e) => {
     else triggerSwing(false);
   } else if (e.key === 'r' || e.key === 'R') {
     startGame();
+  } else if (e.key === 'c' || e.key === 'C') {
+    setCharacter(state.character === 'gundam' ? 'kid' : 'gundam');
   } else if (e.key === 'm' || e.key === 'M') {
     const muted = audio.toggleMute();
     elMute.textContent = muted ? '🔇' : '🔊';
@@ -470,6 +493,11 @@ window.addEventListener('keyup', (e) => {
 elStart.addEventListener('click', () => startGame());
 elModeDerby.addEventListener('click', () => setMode('derby'));
 elModePractice.addEventListener('click', () => setMode('practice'));
+elCharGundam.addEventListener('click', () => setCharacter('gundam'));
+elCharKid.addEventListener('click', () => setCharacter('kid'));
+elHudCharBtn.addEventListener('click', () => {
+  setCharacter(state.character === 'gundam' ? 'kid' : 'gundam');
+});
 elMute.addEventListener('click', () => {
   audio.unlock();
   const muted = audio.toggleMute();
@@ -557,6 +585,17 @@ function animate(now) {
   } else {
     stadium.batter.torsoPivot.rotation.y = Math.sin(now * 0.0025) * 0.06;
     stadium.batter.batPivot.rotation.z = -0.55 + Math.sin(now * 0.004) * 0.05;
+  }
+
+  // Gundam backpack thruster flare during swings & HR celebration
+  if (stadium.batter.thrusters && stadium.batter.thrusters.length) {
+    const boost = state.swingActive || state.fireworksTimer > 0;
+    const pulseScale = boost ? 1.45 + Math.sin(now * 0.05) * 0.35 : 0.65 + Math.sin(now * 0.015) * 0.12;
+    stadium.batter.thrusters.forEach((flame) => {
+      flame.scale.set(1, pulseScale, 1);
+      flame.material.opacity = boost ? 0.92 : 0.38;
+      flame.material.color.setHex(boost ? 0xf97316 : 0x38bdf8);
+    });
   }
 
   // Sub-state machine
@@ -695,6 +734,7 @@ window.__omGame = {
       phase: state.phase,
       result: state.result,
       mode: state.mode,
+      character: state.character,
       subState: state.subState,
       score: state.score,
       homeRuns: state.homeRuns,
@@ -718,6 +758,8 @@ window.__omGame = {
       startGame();
     } else if (action.type === 'mode') {
       setMode(action.mode);
+    } else if (action.type === 'character') {
+      setCharacter(action.character);
     } else if (action.type === 'aim') {
       state.aimX = THREE.MathUtils.clamp(Number(action.x) || 0, -0.34, 0.34);
       state.aimY = THREE.MathUtils.clamp(Number(action.y) || 0, -0.34, 0.34);

@@ -530,59 +530,440 @@ function buildPitcher() {
   return { root, body, armPivot, leftLeg };
 }
 
-function buildBatter() {
-  const root = new THREE.Group();
-  const jerseyMat = createMaterial(MaterialPreset.CLOTH, { color: 0xdc2626 });
-  const pantsMat = createMaterial(MaterialPreset.CLOTH, { color: 0xf8fafc });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
-  const helmetMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.25, metalness: 0.2 });
-  const batMat = createMaterial(MaterialPreset.WOOD, { color: 0xd97706, roughness: 0.35 });
+function createOwlShirtTexture(isBack) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ff5a00';
+  ctx.fillRect(0, 0, 256, 256);
 
-  // Legs
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.56, 6, 10), pantsMat);
-  legL.position.set(0, 0.44, -0.22);
-  root.add(legL);
-  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.56, 6, 10), pantsMat);
-  legR.position.set(0, 0.44, 0.22);
-  root.add(legR);
+  if (isBack) {
+    // Cute cream-white owl emblem + triangles on the back (matching photo!)
+    ctx.strokeStyle = '#ffedd5';
+    ctx.fillStyle = '#ffedd5';
+    ctx.lineWidth = 5;
+    // Owl body oval
+    ctx.beginPath();
+    ctx.ellipse(128, 122, 46, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Ear tufts
+    ctx.beginPath();
+    ctx.moveTo(92, 82); ctx.lineTo(82, 56); ctx.lineTo(112, 74); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(164, 82); ctx.lineTo(174, 56); ctx.lineTo(144, 74); ctx.fill();
+    // Eyes
+    ctx.fillStyle = '#ff5a00';
+    ctx.beginPath(); ctx.arc(110, 108, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(146, 108, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff7ed';
+    ctx.beginPath(); ctx.arc(110, 108, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(146, 108, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.arc(110, 108, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(146, 108, 3.5, 0, Math.PI * 2); ctx.fill();
+    // Beak
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.moveTo(128, 114); ctx.lineTo(120, 128); ctx.lineTo(136, 128); ctx.closePath(); ctx.fill();
+    // Wing arc
+    ctx.strokeStyle = '#ff5a00';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(128, 134, 28, 0.25, Math.PI - 0.25); ctx.stroke();
+    // Row of small decorative triangles underneath
+    ctx.fillStyle = '#ffedd5';
+    for (let i = 0; i < 6; i++) {
+      const tx = 68 + i * 24;
+      ctx.beginPath();
+      ctx.moveTo(tx, 194); ctx.lineTo(tx - 8, 210); ctx.lineTo(tx + 8, 210); ctx.closePath(); ctx.fill();
+    }
+  } else {
+    // Front "OWL FAMILY" bold lettering (matching photo!)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 44px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#334155';
+    ctx.fillText('OWL', 112, 102);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillText('FAMILY', 128, 152);
+    // Little stylized owl icon beside OWL
+    ctx.strokeStyle = '#991b1b';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(178, 98, 18, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.arc(172, 95, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(184, 95, 3, 0, Math.PI * 2); ctx.fill();
+  }
 
-  // Upper body pivot (rotates on swing!)
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildGundamModel() {
+  const group = new THREE.Group();
+  const whiteArmor = createMaterial(MaterialPreset.PLASTIC, { color: 0xf1f5f9, roughness: 0.32 });
+  const blueArmor = createMaterial(MaterialPreset.PLASTIC, { color: 0x243b8a, roughness: 0.34 });
+  const grayArmor = createMaterial(MaterialPreset.METAL, { color: 0x64748b, roughness: 0.42 });
+  const darkFrame = createMaterial(MaterialPreset.GUNMETAL, { color: 0x1e293b, roughness: 0.45 });
+  const redArmor = createMaterial(MaterialPreset.PLASTIC, { color: 0xb91c1c, roughness: 0.35 });
+  const yellowTrim = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.15 });
+  const eyeGlow = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const thrusterGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+
+  // Mechanical Legs (front/left at z=-0.22, back/right at z=+0.22)
+  [-0.22, 0.22].forEach((lz) => {
+    const leg = new THREE.Group();
+    leg.position.set(0, 0, lz);
+    // Red baseball cleat boot
+    const foot = createRoundedBox({ width: 0.3, height: 0.14, depth: 0.2, radius: 0.03, material: redArmor });
+    foot.position.set(0.05, 0.08, 0);
+    leg.add(foot);
+    const ankle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.16), grayArmor);
+    ankle.position.set(0, 0.2, 0);
+    leg.add(ankle);
+    // White lower shin armor
+    const shin = createRoundedBox({ width: 0.2, height: 0.36, depth: 0.18, radius: 0.03, material: whiteArmor });
+    shin.position.set(0, 0.42, 0);
+    leg.add(shin);
+    // Gray knee guard facing +X
+    const knee = createRoundedBox({ width: 0.09, height: 0.16, depth: 0.14, radius: 0.02, material: grayArmor });
+    knee.position.set(0.11, 0.56, 0);
+    leg.add(knee);
+    // White thigh armor
+    const thigh = createRoundedBox({ width: 0.19, height: 0.3, depth: 0.18, radius: 0.03, material: whiteArmor });
+    thigh.position.set(0, 0.72, 0);
+    leg.add(thigh);
+    group.add(leg);
+  });
+
+  // Waist / Skirt Armor
+  const waist = new THREE.Group();
+  waist.position.set(0, 0.88, 0);
+  const pelvis = createRoundedBox({ width: 0.3, height: 0.18, depth: 0.46, radius: 0.03, material: whiteArmor });
+  waist.add(pelvis);
+  const vCrest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.1), redArmor);
+  vCrest.position.set(0.15, 0, 0);
+  waist.add(vCrest);
+  const vYellow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.06), yellowTrim);
+  vYellow.position.set(0.155, 0.02, 0);
+  waist.add(vYellow);
+  // Side & rear gray skirt plates
+  const rearSkirt = createRoundedBox({ width: 0.08, height: 0.2, depth: 0.4, radius: 0.02, material: grayArmor });
+  rearSkirt.position.set(-0.17, -0.04, 0);
+  waist.add(rearSkirt);
+  group.add(waist);
+
+  // Upper Body Pivot (rotates explosively on swing!)
   const torsoPivot = new THREE.Group();
-  torsoPivot.position.set(0, 0.85, 0);
-  root.add(torsoPivot);
+  torsoPivot.position.set(0, 0.96, 0);
+  group.add(torsoPivot);
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.52, 8, 12), jerseyMat);
-  torso.position.set(0, 0.3, 0);
-  torsoPivot.add(torso);
+  // Red abdomen core
+  const abdomen = createRoundedBox({ width: 0.26, height: 0.16, depth: 0.34, radius: 0.03, material: redArmor });
+  abdomen.position.set(0, 0.08, 0);
+  torsoPivot.add(abdomen);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 14), skinMat);
-  head.position.set(0.02, 0.84, -0.04);
-  torsoPivot.add(head);
+  // Blue Gundam Chest Armor
+  const chest = createRoundedBox({ width: 0.34, height: 0.34, depth: 0.44, radius: 0.04, material: blueArmor });
+  chest.position.set(0, 0.32, 0);
+  torsoPivot.add(chest);
 
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.195, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), helmetMat);
-  helmet.position.set(0.02, 0.88, -0.04);
-  torsoPivot.add(helmet);
+  // Yellow chest vents (front +X)
+  [-0.12, 0.12].forEach((vz) => {
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.11), yellowTrim);
+    vent.position.set(0.16, 0.34, vz);
+    torsoPivot.add(vent);
+  });
 
-  // Bat & Arms Pivot
+  // White collar
+  const collar = createRoundedBox({ width: 0.26, height: 0.07, depth: 0.3, radius: 0.02, material: whiteArmor });
+  collar.position.set(0, 0.51, 0);
+  torsoPivot.add(collar);
+
+  // Iconic Gundam Mechanical Backpack (facing -X, very prominent!)
+  const pack = createRoundedBox({ width: 0.18, height: 0.3, depth: 0.34, radius: 0.03, material: grayArmor });
+  pack.position.set(-0.24, 0.32, 0);
+  torsoPivot.add(pack);
+
+  const thrusters = [];
+  [-0.085, 0.085].forEach((tz) => {
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.12, 10), darkFrame);
+    nozzle.position.set(-0.31, 0.18, tz);
+    nozzle.rotation.z = -0.35;
+    torsoPivot.add(nozzle);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 10), thrusterGlowMat);
+    flame.position.set(-0.36, 0.05, tz);
+    flame.rotation.z = Math.PI - 0.35;
+    torsoPivot.add(flame);
+    thrusters.push(flame);
+  });
+
+  // Chunky Blue + Gray Shoulder Pauldrons
+  [-0.31, 0.31].forEach((sz) => {
+    const sh = createRoundedBox({ width: 0.26, height: 0.22, depth: 0.19, radius: 0.03, material: blueArmor });
+    sh.position.set(0, 0.44, sz);
+    torsoPivot.add(sh);
+    const pad = createRoundedBox({ width: 0.22, height: 0.12, depth: 0.08, radius: 0.02, material: grayArmor });
+    pad.position.set(-0.02, 0.45, sz + Math.sign(sz) * 0.09);
+    torsoPivot.add(pad);
+  });
+
+  // Gundam Head with Baseball Cap Brim & V-Fin (turned toward pitcher -Z!)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0.02, 0.68, -0.02);
+  headGroup.rotation.y = 1.05; // Looking toward pitcher!
+  torsoPivot.add(headGroup);
+
+  const helmet = createRoundedBox({ width: 0.24, height: 0.23, depth: 0.24, radius: 0.04, material: blueArmor });
+  headGroup.add(helmet);
+
+  // Baseball cap brim
+  const brim = createRoundedBox({ width: 0.16, height: 0.035, depth: 0.22, radius: 0.015, material: blueArmor });
+  brim.position.set(0.15, 0.02, 0);
+  headGroup.add(brim);
+
+  // White faceplate + glowing yellow eyes + red chin
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.17), whiteArmor);
+  face.position.set(0.11, -0.03, 0);
+  headGroup.add(face);
+  const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.035, 0.14), eyeGlow);
+  eyes.position.set(0.115, 0.0, 0);
+  headGroup.add(eyes);
+  const chin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.06), redArmor);
+  chin.position.set(0.12, -0.08, 0);
+  headGroup.add(chin);
+
+  // Red crest + Iconic Blue V-Fin Antenna!
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.06), redArmor);
+  crest.position.set(0.12, 0.1, 0);
+  headGroup.add(crest);
+  [-1, 1].forEach((side) => {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.035, 0.22), blueArmor);
+    fin.position.set(0.14, 0.14, side * 0.11);
+    fin.rotation.x = side * 0.42;
+    headGroup.add(fin);
+  });
+
+  // Arms + Mecha Silver/Gunmetal Baseball Bat with Gold Grip
   const batPivot = new THREE.Group();
-  batPivot.position.set(0.22, 0.48, 0.14);
+  batPivot.position.set(0.24, 0.42, 0.14);
   torsoPivot.add(batPivot);
+
+  // Left & Right mecha forearms reaching to bat handle
+  const armR = createRoundedBox({ width: 0.12, height: 0.3, depth: 0.12, radius: 0.02, material: whiteArmor });
+  armR.position.set(-0.08, -0.02, 0.14);
+  armR.rotation.x = 0.65;
+  batPivot.add(armR);
+  const armL = createRoundedBox({ width: 0.12, height: 0.3, depth: 0.12, radius: 0.02, material: whiteArmor });
+  armL.position.set(-0.06, -0.04, -0.16);
+  armL.rotation.x = -0.65;
+  batPivot.add(armL);
 
   const batGroup = new THREE.Group();
   batPivot.add(batGroup);
 
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.45, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.3, 10), darkFrame);
+  grip.position.set(0, 0.15, 0);
+  batGroup.add(grip);
+
+  const goldRing = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.03, 0.16, 10), yellowTrim);
+  goldRing.position.set(0, 0.36, 0);
+  batGroup.add(goldRing);
+
+  const mechaBatMat = createMaterial(MaterialPreset.METAL, { color: 0xcbd5e1, roughness: 0.22, metalness: 0.8 });
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.034, 0.72, 14), mechaBatMat);
+  barrel.position.set(0, 0.78, 0);
+  batGroup.add(barrel);
+
+  const capTip = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.08, 12), darkFrame);
+  capTip.position.set(0, 1.16, 0);
+  batGroup.add(capTip);
+
+  batPivot.rotation.set(-0.35, -0.55, -0.55);
+
+  return { group, torsoPivot, batPivot, thrusters };
+}
+
+function buildKidModel() {
+  const group = new THREE.Group();
+  const orangeMat = createMaterial(MaterialPreset.CLOTH, { color: 0xff5a00, roughness: 0.72 });
+  const frontShirtMat = new THREE.MeshStandardMaterial({ map: createOwlShirtTexture(false), roughness: 0.72 });
+  const backShirtMat = new THREE.MeshStandardMaterial({ map: createOwlShirtTexture(true), roughness: 0.72 });
+  const pantsMat = createMaterial(MaterialPreset.CLOTH, { color: 0x1e293b, roughness: 0.78 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c29b, roughness: 0.62 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+  const batMat = createMaterial(MaterialPreset.WOOD, { color: 0xd97706, roughness: 0.34 });
+
+  // Youthful agile proportions (slightly shorter than Gundam!)
+  group.scale.setScalar(0.88);
+
+  // Dark Navy Pants + Sneakers
+  [-0.19, 0.19].forEach((lz) => {
+    const leg = new THREE.Group();
+    leg.position.set(0, 0, lz);
+    const sole = createRoundedBox({ width: 0.25, height: 0.05, depth: 0.15, radius: 0.015, material: soleMat });
+    sole.position.set(0.04, 0.03, 0);
+    leg.add(sole);
+    const shoe = createRoundedBox({ width: 0.23, height: 0.09, depth: 0.14, radius: 0.025, material: shoeMat });
+    shoe.position.set(0.03, 0.09, 0);
+    leg.add(shoe);
+    const pant = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.5, 6, 10), pantsMat);
+    pant.position.set(0, 0.44, 0);
+    leg.add(pant);
+    group.add(leg);
+  });
+
+  // Upper Body Pivot
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.set(0, 0.76, 0);
+  group.add(torsoPivot);
+
+  // Vivid Orange OWL FAMILY T-shirt (box with front/back/camera-side textured materials!)
+  const shirtMats = [
+    frontShirtMat, // +X (chest facing home plate: OWL FAMILY)
+    backShirtMat,  // -X (back: cream Owl emblem!)
+    orangeMat,     // +Y
+    orangeMat,     // -Y
+    backShirtMat,  // +Z (camera-facing side: cream Owl emblem clearly visible!)
+    orangeMat,     // -Z
+  ];
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.58, 0.42), shirtMats);
+  torso.position.set(0, 0.3, 0);
+  torsoPivot.add(torso);
+
+  // Short orange sleeves
+  [-0.27, 0.27].forEach((sz) => {
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.2, 10), orangeMat);
+    sleeve.position.set(0, 0.46, sz);
+    sleeve.rotation.x = Math.sign(sz) * 0.45;
+    torsoPivot.add(sleeve);
+  });
+
+  // Neck + Expressive Head + Cute Spiky Black Hair (looking toward pitcher!)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.1, 10), skinMat);
+  neck.position.set(0, 0.62, 0);
+  torsoPivot.add(neck);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0.02, 0.78, -0.02);
+  headGroup.rotation.y = 1.05;
+  torsoPivot.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 16, 16), skinMat);
+  headGroup.add(head);
+
+  // Ears
+  [-0.19, 0.19].forEach((ez) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), skinMat);
+    ear.position.set(0, -0.01, ez);
+    headGroup.add(ear);
+  });
+
+  // Eyes & cheerful mouth (facing +X of headGroup)
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  [-0.065, 0.065].forEach((ez) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
+    eye.position.set(0.18, 0.025, ez);
+    headGroup.add(eye);
+  });
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
+  mouth.position.set(0.185, -0.055, 0);
+  headGroup.add(mouth);
+
+  // Short Spiky Black Hair cap + top/back tufts
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.205, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairMat,
+  );
+  hairCap.position.set(-0.015, 0.02, 0);
+  hairCap.rotation.z = 0.25;
+  headGroup.add(hairCap);
+
+  // Back hair cover
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), hairMat);
+  backHair.position.set(-0.05, 0.01, 0);
+  headGroup.add(backHair);
+
+  // Spiky top hair tufts
+  const spikes = [
+    [0.06, 0.21, 0, 0.2],
+    [0.0, 0.22, -0.07, -0.15],
+    [0.0, 0.22, 0.07, 0.15],
+    [-0.07, 0.21, 0, -0.25],
+    [0.11, 0.18, 0.05, 0.35],
+    [0.11, 0.18, -0.05, -0.35],
+  ];
+  spikes.forEach(([sx, sy, sz, tilt]) => {
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.11, 6), hairMat);
+    tuft.position.set(sx, sy, sz);
+    tuft.rotation.z = tilt;
+    headGroup.add(tuft);
+  });
+
+  // Arms + Classic Maple Baseball Bat
+  const batPivot = new THREE.Group();
+  batPivot.position.set(0.22, 0.44, 0.14);
+  torsoPivot.add(batPivot);
+
+  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 8), skinMat);
+  armR.position.set(-0.06, -0.02, 0.12);
+  armR.rotation.x = 0.65;
+  batPivot.add(armR);
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 8), skinMat);
+  armL.position.set(-0.05, -0.04, -0.14);
+  armL.rotation.x = -0.65;
+  batPivot.add(armL);
+
+  const batGroup = new THREE.Group();
+  batPivot.add(batGroup);
+
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.031, 0.44, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
   handle.position.set(0, 0.22, 0);
   batGroup.add(handle);
 
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.03, 0.72, 12), batMat);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.029, 0.72, 12), batMat);
   barrel.position.set(0, 0.74, 0);
   batGroup.add(barrel);
 
-  // Ready stance pose
   batPivot.rotation.set(-0.35, -0.55, -0.55);
 
-  return { root, torsoPivot, batPivot };
+  return { group, torsoPivot, batPivot, thrusters: [] };
+}
+
+function buildBatter() {
+  const root = new THREE.Group();
+  const models = {
+    gundam: buildGundamModel(),
+    kid: buildKidModel(),
+  };
+  root.add(models.gundam.group, models.kid.group);
+
+  let activeKey = 'gundam';
+  models.gundam.group.visible = true;
+  models.kid.group.visible = false;
+
+  const api = {
+    root,
+    models,
+    get activeKey() { return activeKey; },
+    get torsoPivot() { return models[activeKey].torsoPivot; },
+    get batPivot() { return models[activeKey].batPivot; },
+    get thrusters() { return models[activeKey].thrusters; },
+    setCharacter(key) {
+      activeKey = key === 'kid' ? 'kid' : 'gundam';
+      models.gundam.group.visible = activeKey === 'gundam';
+      models.kid.group.visible = activeKey === 'kid';
+      // Reset pose cleanly on switch
+      models[activeKey].torsoPivot.rotation.y = 0;
+      models[activeKey].batPivot.rotation.set(-0.35, -0.55, -0.55);
+      return activeKey;
+    },
+  };
+  return api;
 }
 
 function buildStrikeZone() {
