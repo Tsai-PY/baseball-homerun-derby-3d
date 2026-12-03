@@ -3,88 +3,171 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <title>全壘打大賽 3D · Home Run Derby</title>
+  <title>3D 網路棒球對戰 · 3局制 PC ↔ iPad</title>
   <link rel="icon" href="./assets/icon.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <canvas id="game" aria-label="3D 棒球全壘打大賽球場"></canvas>
+  <canvas id="game" aria-label="3D 網路棒球對戰球場"></canvas>
 
-  <!-- Top Broadcast Scoreboard HUD -->
+  <!-- Top Broadcast 3-Inning Scoreboard HUD -->
   <header id="hud" aria-live="polite">
-    <div class="hud-left">
-      <div class="hud-badge hud-brand">⚾ 全壘打大賽</div>
-      <div class="hud-stat"><span class="label">全壘打</span><strong id="hud-hr">0</strong></div>
-      <div class="hud-stat"><span class="label">總分</span><strong id="hud-score">0</strong></div>
-      <div class="hud-stat"><span class="label">剩餘球數</span><strong id="hud-balls">10</strong></div>
+    <div class="scoreboard">
+      <div class="team-score away">
+        <span class="team-tag" id="hud-away-name">🤖 鋼彈戰隊</span>
+        <strong id="hud-away-score">0</strong>
+      </div>
+      <div class="inning-box">
+        <div class="inning-text" id="hud-inning">1局上</div>
+        <div class="role-pill" id="hud-role">準備開賽</div>
+      </div>
+      <div class="team-score home">
+        <span class="team-tag" id="hud-home-name">👦 OWL 少年隊</span>
+        <strong id="hud-home-score">0</strong>
+      </div>
+      <div class="bso-box">
+        <div class="bso-row"><span>B</span><span class="dots" id="dots-b"><i></i><i></i><i></i></span></div>
+        <div class="bso-row"><span>S</span><span class="dots" id="dots-s"><i></i><i></i></span></div>
+        <div class="bso-row"><span>O</span><span class="dots" id="dots-o"><i></i><i></i></span></div>
+      </div>
     </div>
+
     <div class="hud-right">
-      <button id="hud-char-btn" type="button" class="char-pill" title="切換打擊者角色 (C)">🤖 鋼彈</button>
-      <div class="hud-stat hud-combo" id="hud-combo-wrap"><span class="label">連擊</span><strong id="hud-combo">x1</strong></div>
-      <div class="hud-stat"><span class="label">最遠</span><strong id="hud-best">0m</strong></div>
+      <div class="fair-badge" id="hud-fair" title="兩隊隨機能力總和相等">⚖️ 公平總評</div>
+      <button id="hud-char-btn" type="button" class="char-pill" title="切換己方角色造型 (C)">🤖 鋼彈</button>
       <button id="mute" type="button" class="icon-btn" aria-label="切換音效" title="切換音效 (M)">🔊</button>
+      <button id="btn-menu" type="button" class="icon-btn" aria-label="選單" title="返回大廳">⚙️</button>
     </div>
   </header>
 
-  <!-- Pitch Radar & Timing Indicator -->
+  <!-- Interactive Base Diamond Widget (Click Base: Steal on Offense / Pickoff on Defense!) -->
+  <aside id="diamond-panel" class="hidden" aria-label="壘包互動面板">
+    <div class="diamond-title" id="diamond-title">點擊壘包：盜壘</div>
+    <div class="diamond-grid">
+      <button type="button" class="base-btn base-2b" data-base="1" id="base-btn-1" title="二壘">
+        <span>2B</span>
+        <small id="base-runner-1">空壘</small>
+      </button>
+      <button type="button" class="base-btn base-3b" data-base="2" id="base-btn-2" title="三壘">
+        <span>3B</span>
+        <small id="base-runner-2">空壘</small>
+      </button>
+      <button type="button" class="base-btn base-1b" data-base="0" id="base-btn-0" title="一壘">
+        <span>1B</span>
+        <small id="base-runner-0">空壘</small>
+      </button>
+      <div class="base-home">本壘</div>
+    </div>
+    <div class="diamond-status" id="diamond-status"></div>
+  </aside>
+
+  <!-- Player Stats & Pitch Radar Panel (Bottom Right) -->
   <div id="radar-panel" class="hidden">
+    <div class="matchup-card" id="matchup-batter">第1棒 · --</div>
+    <div class="matchup-stats" id="matchup-stats">力-- 巧-- 速--</div>
+    <div class="radar-divider"></div>
     <div class="radar-type" id="radar-type">準備投球</div>
     <div class="radar-speed" id="radar-speed">-- km/h</div>
   </div>
 
-  <!-- Big Center Callout Banner (HOME RUN / PERFECT / FOUL / STRIKE) -->
+  <!-- Bottom Center Action Dock (Switches automatically between Batting & Pitching!) -->
+  <div id="action-dock" class="hidden">
+    <!-- Batting Controls -->
+    <div id="bat-controls" class="control-strip hidden">
+      <div class="stance-group">
+        <button type="button" class="stance-btn" data-stance="bunt" id="stance-bunt">🥢 短打 <small>(1)</small></button>
+        <button type="button" class="stance-btn active" data-stance="normal" id="stance-normal">⚾ 正常 <small>(2)</small></button>
+        <button type="button" class="stance-btn" data-stance="power" id="stance-power">🔥 全力一擊 <small>(3)</small></button>
+      </div>
+      <button type="button" class="swing-touch-btn" id="btn-swing">⚾ 揮棒 (空白鍵)</button>
+    </div>
+
+    <!-- Pitching Controls -->
+    <div id="pitch-controls" class="control-strip hidden">
+      <button type="button" class="pitch-btn pitch-strike" id="btn-pitch-strike">
+        🎯 投好球 <small>隨機快/慢/變化球</small>
+      </button>
+      <button type="button" class="pitch-btn pitch-ball" id="btn-pitch-ball">
+        💨 投壞球 <small>隨機引誘球路</small>
+      </button>
+    </div>
+
+    <!-- Waiting for Opponent Banner -->
+    <div id="wait-banner" class="wait-banner hidden">等待對手操作中...</div>
+  </div>
+
+  <!-- Big Center Callout Banner -->
   <div id="callout" class="callout hidden" aria-live="assertive">
     <div class="callout-main" id="callout-main">HOME RUN!</div>
     <div class="callout-sub" id="callout-sub">138M · 176 km/h</div>
   </div>
 
-  <!-- Quick Action Hint Bar (Bottom Left) -->
-  <div id="controls-hint" class="hidden">
-    <span>滑鼠移動瞄準</span> · <span>左鍵 / 空白鍵 揮棒</span> · <span>C 換角</span> · <span>R 重開</span>
-  </div>
-
-  <!-- Start / Result Modal Card -->
+  <!-- Start / Lobby / Match Result Modal Card -->
   <section id="card" class="card">
-    <div class="card-badge" id="card-badge">CHAMPIONSHIP DERBY</div>
-    <h1 id="card-title">全壘打大賽 3D</h1>
-    <p id="card-sub">瞄準好球帶，抓準甜蜜點把球轟出全壘打牆！10 球內轟出 3 支以上全壘打或 1,500 分即可奪冠。</p>
+    <div class="card-badge" id="card-badge">3-INNING ONLINE BASEBALL</div>
+    <h1 id="card-title">3D 網路棒球對戰</h1>
+    <p id="card-sub">3 局決勝負！隨機公平球員能力，支援電腦對戰與 PC ↔ iPad 網路即時連線對決。</p>
 
+    <!-- Final Score Summary (Shown at Game Over) -->
     <div id="result-grid" class="result-grid hidden">
-      <div class="res-box"><span class="res-label">全壘打</span><strong id="res-hr">0</strong></div>
-      <div class="res-box"><span class="res-label">總得分</span><strong id="res-score">0</strong></div>
-      <div class="res-box"><span class="res-label">最遠距離</span><strong id="res-best">0m</strong></div>
-      <div class="res-box"><span class="res-label">評級</span><strong id="res-rank">A</strong></div>
+      <div class="res-box"><span class="res-label" id="res-away-label">客隊</span><strong id="res-away-score">0</strong></div>
+      <div class="res-box"><span class="res-label" id="res-home-label">主隊</span><strong id="res-home-score">0</strong></div>
     </div>
 
-    <div class="picker-label">選擇打擊角色（二選一）</div>
+    <!-- Mode Tabs: VS CPU / Online 1v1 -->
+    <div class="mode-row" id="mode-row">
+      <button type="button" class="mode-btn active" data-mode="cpu" id="mode-cpu">🤖 玩家 vs 電腦 (3局)</button>
+      <button type="button" class="mode-btn" data-mode="online" id="mode-online">🌐 網路對戰 (PC ↔ iPad)</button>
+    </div>
+
+    <!-- Character Model Picker -->
+    <div class="picker-label">選擇我方 3D 隊伍造型（二選一）</div>
     <div class="char-row" id="char-row">
       <button type="button" class="char-card active" data-char="gundam" id="char-gundam">
         <span class="char-icon">🤖</span>
         <span class="char-info">
           <strong>棒球鋼彈</strong>
-          <small>RX-78-2 全壘打王</small>
+          <small>RX-78-2 合金球棒</small>
         </span>
       </button>
       <button type="button" class="char-card" data-char="kid" id="char-kid">
         <span class="char-icon">👦</span>
         <span class="char-info">
           <strong>OWL 小打者</strong>
-          <small>橘衣重砲少年</small>
+          <small>橘衣原木球棒</small>
         </span>
       </button>
     </div>
 
-    <div class="mode-row" id="mode-row">
-      <button type="button" class="mode-btn active" data-mode="derby" id="mode-derby">🏆 10 球大賽</button>
-      <button type="button" class="mode-btn" data-mode="practice" id="mode-practice">⚾ 無限練習</button>
+    <!-- VS CPU Action -->
+    <div id="cpu-panel" class="card-actions">
+      <button id="start" type="button" class="primary-btn">⚾ 開始 3 局對戰 (空白鍵)</button>
     </div>
 
-    <div class="card-actions">
-      <button id="start" type="button" class="primary-btn">開始比賽 (空白鍵)</button>
+    <!-- Online PC <-> iPad Room Panel -->
+    <div id="online-panel" class="online-panel hidden">
+      <div class="online-actions">
+        <button id="btn-host" type="button" class="primary-btn">📡 建立房間 (PC/先攻)</button>
+      </div>
+      <div id="host-room-box" class="room-box hidden">
+        <div class="room-code-label">把這個 4 碼房號輸入到 iPad（或傳連結）：</div>
+        <div class="room-code-row">
+          <strong id="host-room-code">----</strong>
+          <button id="btn-copy-link" type="button" class="copy-btn">📋 複製連結</button>
+        </div>
+      </div>
+      <div class="join-divider"><span>或加入對手的房間</span></div>
+      <div class="join-row">
+        <input id="input-room-code" type="text" inputmode="numeric" maxlength="6" placeholder="輸入 4 碼房號" aria-label="輸入房號">
+        <button id="btn-join" type="button" class="secondary-btn">加入對戰</button>
+      </div>
+      <div id="net-status" class="net-status">選擇建立房間或輸入房號即可跨裝置連線</div>
     </div>
-    <p class="card-tip">滑鼠 / 方向鍵瞄準好球帶 · 點擊畫面或按空白鍵揮棒</p>
+
+    <p class="card-tip">進攻點壘包＝盜壘 · 防守點壘包＝牽制 · 投球選好/壞球 · 打擊選短打/正常/全力</p>
   </section>
 
+  <script src="./vendor/peerjs.min.js"></script>
   <script type="module" src="./client.js"></script>
 </body>
 </html>

@@ -522,6 +522,15 @@ export class StadiumAudio {
     });
   }
 
+  playSafeOutChime(isGood = true) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const notes = isGood ? [587.33, 880.0] : [311.13, 233.08];
+    notes.forEach((f, idx) => {
+      this._organNote(f, now + idx * 0.09, 0.2, 0.22);
+    });
+  }
+
   playVictoryFanfare() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;

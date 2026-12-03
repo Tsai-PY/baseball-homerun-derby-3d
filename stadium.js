@@ -233,18 +233,52 @@ export function buildStadium(scene) {
     });
   });
 
-  // 1st, 2nd, 3rd bases
+  // 1st, 2nd, 3rd bases + 3D Base Runners
   const baseCoords = [
     [19.3, -19.3],
     [0, -38.6],
     [-19.3, -19.3],
   ];
+  const baseRunners = [];
+  const runnerShirtMats = [];
   baseCoords.forEach(([bx, bz]) => {
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.55), whiteMat);
     base.position.set(bx, 0.05, bz);
     base.rotation.y = Math.PI / 4;
     scene.add(base);
+
+    // Stylized 3D Runner standing near the base (visible when occupied!)
+    const runner = new THREE.Group();
+    const rShirt = new THREE.MeshStandardMaterial({ color: 0xff5a00, roughness: 0.6 });
+    runnerShirtMats.push(rShirt);
+    const rPants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const rHead = new THREE.MeshStandardMaterial({ color: 0xf2c29b, roughness: 0.6 });
+    const rBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.65, 6, 8), rShirt);
+    rBody.position.y = 1.15;
+    const rLegs = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.55, 6, 8), rPants);
+    rLegs.position.y = 0.5;
+    const rCap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), rHead);
+    rCap.position.y = 1.78;
+    const rRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.82, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide }),
+    );
+    rRing.rotation.x = -Math.PI / 2;
+    rRing.position.y = 0.08;
+    runner.add(rLegs, rBody, rCap, rRing);
+    runner.position.set(bx, 0.04, bz);
+    runner.visible = false;
+    scene.add(runner);
+    baseRunners.push(runner);
   });
+
+  function updateBases(bases, battingModel = 'gundam') {
+    const hex = battingModel === 'gundam' ? 0x2563eb : 0xff5a00;
+    for (let i = 0; i < 3; i++) {
+      baseRunners[i].visible = Boolean(bases && bases[i]);
+      runnerShirtMats[i].color.setHex(hex);
+    }
+  }
 
   // Foul lines + Towering Yellow Foul Poles
   const foulPoleMat = new THREE.MeshStandardMaterial({
@@ -475,6 +509,9 @@ export function buildStadium(scene) {
     strikeZone,
     ball,
     ballShadow,
+    baseRunners,
+    baseCoords,
+    updateBases,
     updateJumbotron,
   };
 }
