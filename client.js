@@ -371,8 +371,9 @@ function triggerSwing(forcePerfect = false) {
   state.subState = 'ball_in_flight';
   stadium.strikeZone.pitchMarker.visible = false;
 
-  // Juice: Bat crack SFX, VFX sparks, Hit-stop & Camera shake!
-  audio.playBatCrack(0.65 + quality * 0.65);
+  // Juice: Physically modeled bat crack SFX (wood vs metal alloy!), VFX sparks, Hit-stop & Camera shake!
+  const batType = state.character === 'gundam' ? 'metal' : 'wood';
+  audio.playBatCrack(quality, batType);
   vfx.play('sparks', { position: [stadium.ball.position.x, stadium.ball.position.y, stadium.ball.position.z], count: quality > 0.72 ? 22 : 10 });
   if (quality > 0.78) {
     vfx.play('ring', { position: [stadium.ball.position.x, stadium.ball.position.y, stadium.ball.position.z], count: 1 });
@@ -637,6 +638,7 @@ function animate(now) {
 
       // Ball passed catcher without swing
       if (p.elapsed > p.duration + 0.24) {
+        audio.playCatcherMittPop();
         handleStrike('好球！', '未出棒');
       }
     } else if (state.subState === 'ball_in_flight' && state.batted) {
