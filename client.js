@@ -517,11 +517,19 @@ function beginPitchAnimation(pitchSpec) {
     state.cpuBatPlan = null;
   }
 
-  elRadarType.textContent = pitchSpec.name;
-  elRadarSpeed.textContent = `${Math.round(pitchSpec.speedKmh)} km/h`;
-  stadium.strikeZone.pitchMarker.position.set(pitchSpec.targetX, pitchSpec.targetY - 1.05, 0.03);
-  stadium.strikeZone.pitchMarker.visible = true;
-  stadium.strikeZone.timingRing.scale.setScalar(2.6);
+  // Hide pitch target marker & pitch-type spoiler from the batter so pitcher has fair advantage!
+  const batterView = isLocalBatting();
+  if (batterView) {
+    elRadarType.textContent = '投球來襲！';
+    elRadarSpeed.textContent = '??? km/h';
+    stadium.strikeZone.pitchMarker.visible = false;
+  } else {
+    elRadarType.textContent = pitchSpec.name;
+    elRadarSpeed.textContent = `${Math.round(pitchSpec.speedKmh)} km/h`;
+    stadium.strikeZone.pitchMarker.position.set(pitchSpec.targetX, pitchSpec.targetY - 1.05, 0.03);
+    stadium.strikeZone.pitchMarker.visible = true;
+    stadium.strikeZone.timingRing.scale.setScalar(2.6);
+  }
   syncVisualsFromMatch();
 }
 
@@ -887,6 +895,11 @@ function resolveBattedBall(distMeters, clearedWall) {
 }
 
 function finishPlayPause(duration) {
+  // Reveal actual pitch type & speed on radar after the pitch completes
+  if (state.pitch) {
+    elRadarType.textContent = state.pitch.name;
+    elRadarSpeed.textContent = `${Math.round(state.pitch.speedKmh)} km/h`;
+  }
   stadium.strikeZone.pitchMarker.visible = false;
   stadium.ball.visible = false;
   stadium.ballShadow.visible = false;
@@ -1188,10 +1201,12 @@ function animate(now) {
       stadium.ballShadow.position.set(x, 0.05, z);
       ballTrail.push(stadium.ball.position, camera);
 
-      const ringScale = Math.max(0.4, 2.6 - t * 1.65);
-      stadium.strikeZone.timingRing.scale.setScalar(ringScale);
-      const isSweet = Math.abs(p.elapsed - p.duration) * 1000 <= tuning.sweetSpotWindowMs;
-      stadium.strikeZone.timingRing.material.color.setHex(isSweet ? 0xfde047 : (p.isStrike ? 0x38bdf8 : 0xf472b6));
+      if (stadium.strikeZone.pitchMarker.visible) {
+        const ringScale = Math.max(0.4, 2.6 - t * 1.65);
+        stadium.strikeZone.timingRing.scale.setScalar(ringScale);
+        const isSweet = Math.abs(p.elapsed - p.duration) * 1000 <= tuning.sweetSpotWindowMs;
+        stadium.strikeZone.timingRing.material.color.setHex(isSweet ? 0xfde047 : (p.isStrike ? 0x38bdf8 : 0xf472b6));
+      }
 
       // CPU Batting Trigger right around plate arrival
       if (state.cpuBatPlan && state.cpuBatPlan.willSwing && !state.cpuSwingFired) {
