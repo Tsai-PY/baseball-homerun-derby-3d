@@ -379,6 +379,7 @@ function triggerSwing(forcePerfect = false) {
     vfx.play('ring', { position: [stadium.ball.position.x, stadium.ball.position.y, stadium.ball.position.z], count: 1 });
     state.hitStopTimer = 0.055;
     feedback.trigger({ strength: 0.22, duration: 0.24, fovKick: 4.5 });
+    if (!state.batted.isFoul) audio.playNoDoubterGasp();
   } else {
     feedback.trigger({ strength: 0.09, duration: 0.12, fovKick: 1.5 });
   }
@@ -425,12 +426,13 @@ function resolveBattedBall(distMeters, clearedWall) {
       }
     }
 
-    const label = distMeters >= 135 ? '特大號全壘打!!' : 'HOME RUN!';
-    showCallout(label, `${Math.round(distMeters)}m · 擊球初速 ${Math.round(b.exitKmh)} km/h (+${pts})${bonusMsg}`, 'hr', 2.3);
+    const isMonster = distMeters >= 135;
+    const label = isMonster ? '特大號全壘打!!' : 'HOME RUN!';
+    showCallout(label, `${Math.round(distMeters)}m · 擊球初速 ${Math.round(b.exitKmh)} km/h (+${pts})${bonusMsg}`, 'hr', 2.6);
     stadium.updateJumbotron('HOME RUN!!', `${Math.round(distMeters)}M · +${pts} PTS`, '#fde047');
-    audio.playHomeRunCheer();
-    state.fireworksTimer = 2.0;
-    state.crowdCheerTimer = 2.4;
+    audio.playHomeRunCheer(isMonster);
+    state.fireworksTimer = isMonster ? 2.8 : 2.2;
+    state.crowdCheerTimer = isMonster ? 3.4 : 2.8;
   } else {
     state.combo = 0;
     const pts = Math.round(distMeters * 2);

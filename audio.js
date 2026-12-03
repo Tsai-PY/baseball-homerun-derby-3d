@@ -61,11 +61,21 @@ export class StadiumAudio {
       convolver.connect(reverbFilter);
       reverbFilter.connect(comp);
 
-      // Pre-build 1.6s white noise buffer for crowd roar & foley
-      const len = Math.floor(this.ctx.sampleRate * 1.6);
-      this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const data = this.noiseBuffer.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      // Pre-build 4.0s stereo noise buffer for huge stadium crowd roar & applause
+      const len = Math.floor(this.ctx.sampleRate * 4.0);
+      this.noiseBuffer = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = this.noiseBuffer.getChannelData(ch);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          // Pink-tilted noise sounds far more natural for human crowd voices
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.22) * 1.4));
+        }
+      }
 
       // Pre-build ultra-crisp 65ms shaped impulse burst for realistic leather-on-wood transient
       const cLen = Math.floor(this.ctx.sampleRate * 0.065);
@@ -357,44 +367,159 @@ export class StadiumAudio {
     }
   }
 
-  playHomeRunCheer() {
+  /** Rising crowd "OHHH!" anticipation swell right off the bat on crushed hits */
+  playNoDoubterGasp() {
     if (!this.ctx || this.muted || !this.noiseBuffer) return;
     const now = this.ctx.currentTime;
-    // Stadium horn triad
-    [392, 493.88, 587.33].forEach((freq, i) => {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const formant = this.ctx.createBiquadFilter();
+    formant.type = 'bandpass';
+    formant.frequency.setValueAtTime(480, now);
+    formant.frequency.exponentialRampToValueAtTime(1050, now + 0.95);
+    formant.Q.value = 1.6;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.32, now + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+
+    src.connect(formant);
+    formant.connect(g);
+    g.connect(this.sfxGain);
+    if (this.reverbSend) g.connect(this.reverbSend);
+    src.start(now, Math.random() * 0.5, 1.2);
+  }
+
+  /** Full-stadium 40,000-fan Home Run eruption: vocal roar + applause + whistles + foghorn + fireworks! */
+  playHomeRunCheer(isMonster = false) {
+    if (!this.ctx || this.muted || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const dur = isMonster ? 3.8 : 3.2;
+
+    const cheerBus = this.ctx.createGain();
+    cheerBus.gain.value = isMonster ? 1.12 : 0.96;
+    cheerBus.connect(this.sfxGain);
+    if (this.reverbSend) cheerBus.connect(this.reverbSend);
+
+    // LAYER 1: Wide stereo 3-formant human crowd roar ("YEAAAH!! / WOOO!!")
+    const formants = [
+      { f0: 460,  f1: 580,  q: 1.4, vol: 0.42 }, // Chest roar warmth
+      { f0: 1050, f1: 1320, q: 1.8, vol: 0.48 }, // Vocal "AH/YEAH" core
+      { f0: 2250, f1: 2650, q: 1.6, vol: 0.24 }, // Excited stadium brilliance
+    ];
+    formants.forEach((fm, idx) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(fm.f0, now);
+      bp.frequency.exponentialRampToValueAtTime(fm.f1, now + 0.45);
+      bp.frequency.exponentialRampToValueAtTime(fm.f0 * 0.92, now + dur);
+      bp.Q.value = fm.q;
+
+      // Subtle organic crowd swell modulation
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.frequency.value = 2.6 + idx * 1.1;
+      lfoGain.gain.value = fm.vol * 0.14;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(fm.vol, now + 0.18);
+      g.gain.setValueAtTime(fm.vol * 0.95, now + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(g.gain);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(cheerBus);
+
+      src.start(now, idx * 0.15, dur + 0.05);
+      lfo.start(now);
+      lfo.stop(now + dur + 0.05);
+    });
+
+    // LAYER 2: Dense Stadium Applause / Clapping Cascade
+    const clapCount = isMonster ? 34 : 26;
+    for (let i = 0; i < clapCount; i++) {
+      const delay = 0.08 + (i / clapCount) * (dur * 0.78) + Math.random() * 0.08;
+      const clapSrc = this.ctx.createBufferSource();
+      clapSrc.buffer = this.crackImpulseBuffer;
+      const clapBp = this.ctx.createBiquadFilter();
+      clapBp.type = 'bandpass';
+      clapBp.frequency.value = 1500 + Math.random() * 1900;
+      clapBp.Q.value = 1.4;
+      const cg = this.ctx.createGain();
+      const peak = (0.12 + Math.random() * 0.14) * (1 - (delay / dur) * 0.55);
+      cg.gain.setValueAtTime(peak, now + delay);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.042);
+      clapSrc.connect(clapBp);
+      clapBp.connect(cg);
+      cg.connect(cheerBus);
+      clapSrc.start(now + delay);
+    }
+
+    // LAYER 3: Excited Fan Whistles & "WOO!" Cheers
+    const whistleCount = isMonster ? 5 : 3;
+    for (let i = 0; i < whistleCount; i++) {
+      const t0 = now + 0.18 + i * 0.32 + Math.random() * 0.15;
+      const baseF = 1650 + Math.random() * 750;
+      const osc = this.ctx.createOscillator();
+      const wg = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseF * 0.85, t0);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.18, t0 + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 0.96, t0 + 0.36);
+      wg.gain.setValueAtTime(0.0001, t0);
+      wg.gain.linearRampToValueAtTime(0.045, t0 + 0.05);
+      wg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+      osc.connect(wg);
+      wg.connect(cheerBus);
+      osc.start(t0);
+      osc.stop(t0 + 0.4);
+    }
+
+    // LAYER 4: Ballpark Home Run Foghorn & Victory Triad
+    [130.81, 196.0, 261.63, 392.0].forEach((freq, i) => {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now + i * 0.06);
+      osc.frequency.setValueAtTime(freq, now + 0.03 * i);
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1400;
-      g.gain.setValueAtTime(0.001, now + i * 0.06);
-      g.gain.linearRampToValueAtTime(0.13, now + i * 0.06 + 0.05);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      lp.frequency.value = 1100;
+      g.gain.setValueAtTime(0.001, now + 0.03 * i);
+      g.gain.linearRampToValueAtTime(i < 2 ? 0.12 : 0.08, now + 0.03 * i + 0.06);
+      g.gain.setValueAtTime(i < 2 ? 0.1 : 0.07, now + 0.65);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
       osc.connect(lp);
       lp.connect(g);
-      g.connect(this.sfxGain);
-      osc.start(now + i * 0.06);
-      osc.stop(now + 0.95);
+      g.connect(cheerBus);
+      osc.start(now + 0.03 * i);
+      osc.stop(now + 1.2);
     });
 
-    // Crowd roar swell
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(850, now);
-    bp.Q.value = 0.8;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.28, now + 0.25);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.sfxGain);
-    src.start(now);
-    src.stop(now + 1.55);
+    // LAYER 5: Outfield Celebration Firework Booms
+    const booms = isMonster ? [0.35, 0.85, 1.45] : [0.4, 1.05];
+    booms.forEach((delay) => {
+      const t0 = now + delay;
+      const sub = this.ctx.createOscillator();
+      const sg = this.ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(88, t0);
+      sub.frequency.exponentialRampToValueAtTime(32, t0 + 0.28);
+      sg.gain.setValueAtTime(0.26, t0);
+      sg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.32);
+      sub.connect(sg);
+      sg.connect(cheerBus);
+      sub.start(t0);
+      sub.stop(t0 + 0.34);
+    });
   }
 
   playVictoryFanfare() {
