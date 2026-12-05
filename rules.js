@@ -3,15 +3,18 @@
 export const MAX_INNINGS = 3;
 
 export const SWING_STANCES = {
-  bunt:   { id: 'bunt',   label: '短打',     windowMult: 1.55, powerMult: 0.34, aimBonus: 0.25 },
-  normal: { id: 'normal', label: '正常',     windowMult: 1.05, powerMult: 1.00, aimBonus: 0.0 },
-  power:  { id: 'power',  label: '全力一擊', windowMult: 0.72, powerMult: 1.24, aimBonus: -0.06 },
+  bunt:   { id: 'bunt',   label: '短打',     windowMult: 1.45, powerMult: 0.32, aimBonus: 0.22 },
+  normal: { id: 'normal', label: '正常',     windowMult: 0.96, powerMult: 0.95, aimBonus: 0.0 },
+  power:  { id: 'power',  label: '全力一擊', windowMult: 0.64, powerMult: 1.15, aimBonus: -0.08 },
 };
 
-const PITCH_POOLS = {
-  fast:     { category: 'fast',     name: '快球',   speedKmh: [148, 162], drop: 0.14, curveX: 0.04 },
-  slow:     { category: 'slow',     name: '慢球',   speedKmh: [112, 126], drop: 0.44, curveX: -0.14 },
-  breaking: { category: 'breaking', name: '變化球', speedKmh: [128, 143], drop: 0.68, curveX: 0.44 },
+export const PITCH_OPTIONS = {
+  fast_strike:   { id: 'fast_strike',   category: 'fast',     label: '快速好球',   speedKmh: [148, 162], drop: 0.14, curveX: 0.04, zone: 'strike' },
+  slow_strike:   { id: 'slow_strike',   category: 'slow',     label: '慢速好球',   speedKmh: [110, 125], drop: 0.42, curveX: -0.12, zone: 'strike' },
+  fast_ball:     { id: 'fast_ball',     category: 'fast',     label: '快速壞球',   speedKmh: [148, 162], drop: 0.14, curveX: 0.05, zone: 'ball' },
+  slow_ball:     { id: 'slow_ball',     category: 'slow',     label: '慢速壞球',   speedKmh: [110, 125], drop: 0.46, curveX: -0.14, zone: 'ball' },
+  fast_breaking: { id: 'fast_breaking', category: 'breaking', label: '快速變化球', speedKmh: [134, 146], drop: 0.56, curveX: 0.44, zone: 'random' },
+  slow_breaking: { id: 'slow_breaking', category: 'breaking', label: '慢速變化球', speedKmh: [114, 128], drop: 0.78, curveX: 0.50, zone: 'random' },
 };
 
 const FIRST_NAMES = ['翔太', '大樹', '冠宇', '子豪', '柏融', '智勝', '家正', '傑憲', '念庭', '宗哲', '峻岳', '若熙', '古林', '安可', '立農', '承飛', '威晨', '岳東'];
@@ -140,26 +143,33 @@ export function getCurrentPitcher(match) {
 }
 
 /**
- * Generates a pitch based on pitcher's Strike/Ball choice, randomly choosing Fast / Slow / Breaking!
+ * Generates a pitch from the 6 pitcher options:
+ * fast_strike, slow_strike, fast_ball, slow_ball, fast_breaking (random S/B), slow_breaking (random S/B).
  */
-export function generatePitchSpec(zoneChoice, pitcher, pitchSpeedScale = 1.0) {
-  const categories = ['fast', 'slow', 'breaking'];
-  const cat = categories[Math.floor(Math.random() * categories.length)];
-  const tpl = PITCH_POOLS[cat];
+export function generatePitchSpec(pitchType, pitcher, pitchSpeedScale = 1.0) {
+  const opt = PITCH_OPTIONS[pitchType] || PITCH_OPTIONS.fast_strike;
 
   const velBonus = ((pitcher?.vel ?? 78) - 75) * 0.35;
-  const speedKmh = (randRange(tpl.speedKmh[0], tpl.speedKmh[1]) + velBonus) * pitchSpeedScale;
+  const speedKmh = (randRange(opt.speedKmh[0], opt.speedKmh[1]) + velBonus) * pitchSpeedScale;
   const speedMps = speedKmh / 3.6;
   const duration = 18.44 / speedMps;
 
-  const isStrike = zoneChoice !== 'ball';
+  // Breaking balls randomly become Strike or Ball (slightly weighted by pitcher control)
+  let isStrike;
+  if (opt.zone === 'strike') isStrike = true;
+  else if (opt.zone === 'ball') isStrike = false;
+  else {
+    const ctrlBias = ((pitcher?.ctrl ?? 78) - 75) * 0.006;
+    isStrike = Math.random() < (0.52 + ctrlBias);
+  }
+
   let targetX;
   let targetY;
 
   if (isStrike) {
-    // Inside strike zone: x in [-0.26, 0.26], y in [0.78, 1.32]
-    targetX = randRange(-0.25, 0.25);
-    targetY = randRange(0.80, 1.30);
+    // Inside strike zone: x in [-0.27, 0.27], y in [0.78, 1.32]
+    targetX = randRange(-0.27, 0.27);
+    targetY = randRange(0.78, 1.32);
   } else {
     // Outside strike zone (chase pitch!)
     const side = Math.floor(Math.random() * 4);
@@ -179,11 +189,12 @@ export function generatePitchSpec(zoneChoice, pitcher, pitchSpeedScale = 1.0) {
   }
 
   return {
+    pitchType: opt.id,
     zoneChoice: isStrike ? 'strike' : 'ball',
     isStrike,
-    category: cat,
-    name: `${tpl.name} (${isStrike ? '好球' : '壞球'})`,
-    shortName: tpl.name,
+    category: opt.category,
+    name: opt.zone === 'random' ? `${opt.label} (${isStrike ? '好球' : '壞球'})` : opt.label,
+    shortName: opt.label,
     speedKmh,
     duration,
     startX: -0.25,
@@ -192,8 +203,8 @@ export function generatePitchSpec(zoneChoice, pitcher, pitchSpeedScale = 1.0) {
     targetX,
     targetY,
     targetZ: 0,
-    drop: tpl.drop,
-    curveX: tpl.curveX * (Math.random() < 0.5 ? 1 : -1),
+    drop: opt.drop,
+    curveX: opt.curveX * (Math.random() < 0.5 ? 1 : -1),
   };
 }
 
@@ -454,11 +465,17 @@ export function cpuChoosePitch(match) {
   if (match.bases[1] && match.bases[1].spd >= 78 && Math.random() < 0.14) {
     return { action: 'pickoff', baseIdx: 1 };
   }
-  // Strategic Strike vs Ball ratio based on BSO count
-  let strikeChance = 0.68;
-  if (match.balls >= 3) strikeChance = 0.88;
-  else if (match.strikes === 2 && match.balls < 2) strikeChance = 0.42; // Chase pitch!
-  return { action: 'pitch', zoneChoice: Math.random() < strikeChance ? 'strike' : 'ball' };
+  // Strategic selection across all 6 pitch options based on BSO count
+  if (match.balls >= 3) {
+    const strikes = ['fast_strike', 'slow_strike', 'fast_breaking'];
+    return { action: 'pitch', pitchType: strikes[Math.floor(Math.random() * strikes.length)] };
+  }
+  if (match.strikes === 2 && match.balls < 2) {
+    const chase = ['fast_ball', 'slow_ball', 'fast_breaking', 'slow_breaking'];
+    return { action: 'pitch', pitchType: chase[Math.floor(Math.random() * chase.length)] };
+  }
+  const allPitches = ['fast_strike', 'slow_strike', 'fast_ball', 'slow_ball', 'fast_breaking', 'slow_breaking'];
+  return { action: 'pitch', pitchType: allPitches[Math.floor(Math.random() * allPitches.length)] };
 }
 
 export function cpuChooseBatPlan(match, pitchSpec) {
@@ -475,18 +492,18 @@ export function cpuChooseBatPlan(match, pitchSpec) {
   let stance = 'normal';
   if ((match.bases[0] || match.bases[1]) && match.outs < 2 && batter.pow < 66 && Math.random() < 0.35) {
     stance = 'bunt';
-  } else if (batter.pow >= 78 && match.strikes < 2 && Math.random() < 0.48) {
+  } else if (batter.pow >= 80 && match.strikes < 2 && Math.random() < 0.38) {
     stance = 'power';
   }
 
-  // Swing decision: usually swings at Strikes, sometimes chases Balls
+  // Swing decision: usually swings at Strikes, sometimes chases Balls/Breaking
   const swingProb = pitchSpec.isStrike
-    ? 0.84 + (batter.con - 70) * 0.004
-    : (match.strikes === 2 ? 0.36 : 0.24) - (batter.con - 70) * 0.004;
-  const willSwing = Math.random() < Math.max(0.12, Math.min(0.96, swingProb));
+    ? 0.80 + (batter.con - 70) * 0.004
+    : (match.strikes === 2 ? 0.34 : 0.22) - (batter.con - 70) * 0.004;
+  const willSwing = Math.random() < Math.max(0.12, Math.min(0.94, swingProb));
 
-  // Simulated timing error (ms) based on batter contact rating
-  const skillSpread = Math.max(45, 135 - (batter.con - 60) * 1.4);
+  // Realistic timing error (ms) so CPU batting average stays balanced
+  const skillSpread = Math.max(68, 165 - (batter.con - 60) * 1.4);
   const timingErrMs = (Math.random() - 0.5) * 2 * skillSpread;
 
   return { stealBaseIdx, stance, willSwing, timingErrMs };

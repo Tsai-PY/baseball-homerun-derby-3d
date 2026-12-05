@@ -27,9 +27,9 @@ import { OnlineMatch } from './net.js';
 
 const DEFAULT_TUNING = {
   pitchSpeedScale: 1.0,
-  sweetSpotWindowMs: 115,
-  powerBoost: 1.05,
-  aimAssist: 0.45,
+  sweetSpotWindowMs: 88,
+  powerBoost: 0.92,
+  aimAssist: 0.28,
   cameraFollow: true,
 };
 const tuning = { ...DEFAULT_TUNING };
@@ -93,8 +93,7 @@ const elStanceBtns = {
   power: document.getElementById('stance-power'),
 };
 const elBtnSwing = document.getElementById('btn-swing');
-const elBtnPitchStrike = document.getElementById('btn-pitch-strike');
-const elBtnPitchBall = document.getElementById('btn-pitch-ball');
+const elPitchBtns = Array.from(document.querySelectorAll('.pitch-btn[data-pitch]'));
 
 const elCallout = document.getElementById('callout');
 const elCalloutMain = document.getElementById('callout-main');
@@ -267,7 +266,7 @@ function handleNetMessage(msg) {
 
   if (msg.type === 'pitch_intent' && isAuthoritative()) {
     if (state.subState === 'await_pitch') {
-      launchPitch(msg.zoneChoice === 'ball' ? 'ball' : 'strike');
+      launchPitch(msg.pitchType || 'fast_strike');
     }
     return;
   }
@@ -402,8 +401,7 @@ function syncVisualsFromMatch() {
       elBatControls.classList.add('hidden');
       const canPitch = state.subState === 'await_pitch';
       elPitchControls.classList.toggle('hidden', !canPitch);
-      elBtnPitchStrike.disabled = !canPitch;
-      elBtnPitchBall.disabled = !canPitch;
+      elPitchBtns.forEach((b) => { b.disabled = !canPitch; });
       elWaitBanner.classList.toggle('hidden', canPitch);
       elWaitBanner.textContent = state.subState === 'pickoff_throw' ? '牽制球出手！' : '球路飛行中...';
     }
@@ -478,21 +476,20 @@ function endMatch() {
 }
 
 // Pitch Initiation (Local Pitcher or CPU Pitcher)
-function requestPitch(zoneChoice) {
+function requestPitch(pitchType) {
   if (state.phase !== 'playing' || state.subState !== 'await_pitch') return;
   audio.unlock();
   if (state.playMode === 'online' && !isAuthoritative()) {
-    net.send({ type: 'pitch_intent', zoneChoice });
-    elBtnPitchStrike.disabled = true;
-    elBtnPitchBall.disabled = true;
+    net.send({ type: 'pitch_intent', pitchType });
+    elPitchBtns.forEach((b) => { b.disabled = true; });
     return;
   }
-  launchPitch(zoneChoice);
+  launchPitch(pitchType);
 }
 
-function launchPitch(zoneChoice) {
+function launchPitch(pitchType) {
   const pitcher = getCurrentPitcher(state.match);
-  const pitchSpec = generatePitchSpec(zoneChoice, pitcher, tuning.pitchSpeedScale);
+  const pitchSpec = generatePitchSpec(pitchType, pitcher, tuning.pitchSpeedScale);
   if (state.playMode === 'online') {
     net.send({ type: 'pitch_throw', pitchSpec });
   }
@@ -639,12 +636,12 @@ function triggerLocalSwing(forcePerfect = false) {
   const effectiveAssist = Math.min(0.85, tuning.aimAssist + stanceCfg.aimBonus);
   const aimErr = forcePerfect ? 0.02 : rawDist * (1 - effectiveAssist);
 
-  const conBonus = (batter.con - 70) * 1.1;
+  const conBonus = (batter.con - 70) * 0.85;
   const sweetMs = (tuning.sweetSpotWindowMs + conBonus) * stanceCfg.windowMult;
-  const maxContactMs = sweetMs * 2.15;
+  const maxContactMs = sweetMs * 1.85;
 
   // Check Steal resolution on this pitch first if batting had armed steal and swings/misses
-  if (absMs > maxContactMs || aimErr > 0.46) {
+  if (absMs > maxContactMs || aimErr > 0.38) {
     const reason = absMs > maxContactMs ? (timeDeltaMs < 0 ? '太早揮棒' : '太晚揮棒') : '偏離球心';
     resolveMissAndOptionalSteal(reason);
     return;
@@ -652,23 +649,24 @@ function triggerLocalSwing(forcePerfect = false) {
 
   // Contact!
   const timingQuality = Math.max(0, 1 - absMs / maxContactMs);
-  const aimQuality = Math.max(0, 1 - aimErr / 0.46);
+  const aimQuality = Math.max(0, 1 - aimErr / 0.38);
   const quality = forcePerfect ? 0.98 : Math.min(1, timingQuality * 0.68 + aimQuality * 0.32);
 
-  const powFactor = 0.88 + (batter.pow - 65) * 0.006;
+  const powFactor = 0.85 + (batter.pow - 65) * 0.0055;
   const timingSign = forcePerfect ? (Math.random() - 0.5) * 0.25 : (timeDeltaMs / maxContactMs);
   const sprayAngle = THREE.MathUtils.clamp(timingSign * 0.92, -0.95, 0.95);
 
   let exitMps;
   let launchDeg;
   if (state.stance === 'bunt') {
-    exitMps = 13 + quality * 9; // Soft infield bunt!
+    exitMps = 12 + quality * 8; // Soft infield bunt!
     launchDeg = 6 + Math.random() * 8;
   } else {
-    exitMps = (26 + quality * 24) * stanceCfg.powerMult * powFactor * tuning.powerBoost;
+    // Non-linear power curve: only truly centered sweet-spot swings launch Home Runs!
+    exitMps = (22 + Math.pow(quality, 1.35) * 24.5) * stanceCfg.powerMult * powFactor * tuning.powerBoost;
     launchDeg = forcePerfect
       ? 30 + Math.random() * 4
-      : THREE.MathUtils.clamp(11 + quality * 24 + (cursorWorldY - p.targetY) * -26, 4, 52);
+      : THREE.MathUtils.clamp(10 + quality * 24 + (cursorWorldY - p.targetY) * -26, 3, 54);
   }
 
   const payload = {
@@ -702,13 +700,13 @@ function executeCpuSwing(plan) {
     return;
   }
 
-  const quality = Math.max(0.25, Math.min(0.96, 1 - absMs / maxContactMs));
-  const powFactor = 0.88 + (batter.pow - 65) * 0.006;
+  const quality = Math.max(0.22, Math.min(0.95, 1 - absMs / maxContactMs));
+  const powFactor = 0.85 + (batter.pow - 65) * 0.0055;
   const sprayAngle = THREE.MathUtils.clamp((plan.timingErrMs / maxContactMs) * 0.88, -0.92, 0.92);
   const exitMps = plan.stance === 'bunt'
-    ? 13 + quality * 8
-    : (25 + quality * 23) * stanceCfg.powerMult * powFactor * tuning.powerBoost;
-  const launchDeg = plan.stance === 'bunt' ? 8 : THREE.MathUtils.clamp(12 + quality * 22, 6, 46);
+    ? 12 + quality * 7
+    : (21.5 + Math.pow(quality, 1.35) * 24) * stanceCfg.powerMult * powFactor * tuning.powerBoost;
+  const launchDeg = plan.stance === 'bunt' ? 8 : THREE.MathUtils.clamp(10 + quality * 23, 4, 50);
 
   applySyncedSwing({
     stance: plan.stance,
@@ -857,22 +855,22 @@ function resolveBattedBall(distMeters, clearedWall) {
     state.fireworksTimer = isMonster ? 2.8 : 2.2;
     state.crowdCheerTimer = isMonster ? 3.4 : 2.8;
   } else {
-    // Determine Hit vs Out realistically using distance, stance, and batter speed!
+    // Determine Hit vs Out realistically (tighter MLB-like batting average!)
     const batter = getCurrentBatter(state.match);
     let hitType = 'groundout';
     if (b.stance === 'bunt') {
       const hasRunners = state.match.bases.some(Boolean);
-      const beatThrowProb = 0.25 + (batter.spd - 65) * 0.015;
+      const beatThrowProb = 0.18 + (batter.spd - 65) * 0.012;
       if (Math.random() < beatThrowProb) hitType = 'single';
       else hitType = (hasRunners && state.match.outs < 2) ? 'sac_bunt' : 'groundout';
-    } else if (distMeters >= 88) {
-      hitType = Math.random() < 0.72 ? 'triple' : 'flyout';
-    } else if (distMeters >= 66) {
-      hitType = Math.random() < 0.68 ? 'double' : 'flyout';
-    } else if (distMeters >= 34) {
-      hitType = Math.random() < (0.58 + (batter.con - 70) * 0.008) ? 'single' : 'flyout';
+    } else if (distMeters >= 92) {
+      hitType = Math.random() < 0.45 ? 'triple' : 'flyout';
+    } else if (distMeters >= 68) {
+      hitType = Math.random() < 0.42 ? 'double' : 'flyout';
+    } else if (distMeters >= 36) {
+      hitType = Math.random() < (0.32 + (batter.con - 70) * 0.005) ? 'single' : 'flyout';
     } else {
-      hitType = Math.random() < (0.28 + (batter.spd - 70) * 0.01) ? 'single' : 'groundout';
+      hitType = Math.random() < (0.18 + (batter.spd - 70) * 0.006) ? 'single' : 'groundout';
     }
 
     const res = applyFairBall(state.match, hitType, distMeters);
@@ -938,18 +936,15 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (state.phase !== 'playing' && state.playMode === 'cpu') startCpuMatch();
     else if (state.phase === 'playing' && isLocalBatting()) triggerLocalSwing(false);
-  } else if (e.key === '1') {
-    if (isLocalBatting()) setStance('bunt');
-    else requestPitch('strike');
-  } else if (e.key === '2') {
-    if (isLocalBatting()) setStance('normal');
-    else requestPitch('ball');
-  } else if (e.key === '3') {
-    if (isLocalBatting()) setStance('power');
-  } else if ((e.key === 'a' || e.key === 'A') && state.phase === 'playing' && isLocalPitching()) {
-    requestPitch('strike');
-  } else if ((e.key === 'd' || e.key === 'D') && state.phase === 'playing' && isLocalPitching()) {
-    requestPitch('ball');
+  } else if (e.key >= '1' && e.key <= '6') {
+    if (isLocalBatting()) {
+      if (e.key === '1') setStance('bunt');
+      else if (e.key === '2') setStance('normal');
+      else if (e.key === '3') setStance('power');
+    } else if (state.phase === 'playing') {
+      const keyMap = ['fast_strike', 'slow_strike', 'fast_breaking', 'fast_ball', 'slow_ball', 'slow_breaking'];
+      requestPitch(keyMap[Number(e.key) - 1]);
+    }
   } else if (e.key === 'c' || e.key === 'C') {
     setMyModel(state.myModel === 'gundam' ? 'kid' : 'gundam');
   } else if (e.key === 'm' || e.key === 'M') {
@@ -994,8 +989,9 @@ Object.entries(elStanceBtns).forEach(([k, btn]) => {
 });
 
 elBtnSwing.addEventListener('click', () => triggerLocalSwing(false));
-elBtnPitchStrike.addEventListener('click', () => requestPitch('strike'));
-elBtnPitchBall.addEventListener('click', () => requestPitch('ball'));
+elPitchBtns.forEach((btn) => {
+  btn.addEventListener('click', () => requestPitch(btn.dataset.pitch));
+});
 
 // Online Room Controls (PC <-> iPad)
 elBtnHost.addEventListener('click', async () => {
@@ -1155,7 +1151,7 @@ function animate(now) {
         if (state.stateTimer <= 0) {
           const decision = cpuChoosePitch(state.match);
           if (decision.action === 'pickoff') executePickoff(decision.baseIdx);
-          else launchPitch(decision.zoneChoice);
+          else launchPitch(decision.pitchType);
         }
       }
     } else if (state.subState === 'pickoff_throw' && state.pickoff) {
@@ -1337,12 +1333,12 @@ window.__omGame = {
     if (action.type === 'start' || action.type === 'restart') startCpuMatch();
     else if (action.type === 'character') setMyModel(action.character);
     else if (action.type === 'stance') setStance(action.stance);
-    else if (action.type === 'pitch') requestPitch(action.zoneChoice || 'strike');
+    else if (action.type === 'pitch') requestPitch(action.pitchType || 'fast_strike');
     else if (action.type === 'base') handleBaseClick(Number(action.baseIdx) || 0);
     else if (action.type === 'swing') {
       if (state.phase !== 'playing') startCpuMatch();
       if (state.subState !== 'pitching') {
-        launchPitch('strike');
+        launchPitch('fast_strike');
         releasePitch();
         state.pitch.elapsed = state.pitch.duration;
         stadium.ball.position.set(state.pitch.targetX, state.pitch.targetY, 0);

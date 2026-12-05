@@ -82,13 +82,25 @@
       <button type="button" class="swing-touch-btn" id="btn-swing">⚾ 揮棒 (空白鍵)</button>
     </div>
 
-    <!-- Pitching Controls -->
-    <div id="pitch-controls" class="control-strip hidden">
-      <button type="button" class="pitch-btn pitch-strike" id="btn-pitch-strike">
-        🎯 投好球 <small>隨機快/慢/變化球</small>
+    <!-- Pitching Controls (6 Pitch Types) -->
+    <div id="pitch-controls" class="control-strip pitch-grid hidden">
+      <button type="button" class="pitch-btn pitch-strike" data-pitch="fast_strike">
+        ⚡ 快速好球 <small>(1)</small>
       </button>
-      <button type="button" class="pitch-btn pitch-ball" id="btn-pitch-ball">
-        💨 投壞球 <small>隨機引誘球路</small>
+      <button type="button" class="pitch-btn pitch-strike" data-pitch="slow_strike">
+        🐢 慢速好球 <small>(2)</small>
+      </button>
+      <button type="button" class="pitch-btn pitch-breaking" data-pitch="fast_breaking">
+        🌀 快速變化球 <small>好壞隨機 (3)</small>
+      </button>
+      <button type="button" class="pitch-btn pitch-ball" data-pitch="fast_ball">
+        💨 快速壞球 <small>(4)</small>
+      </button>
+      <button type="button" class="pitch-btn pitch-ball" data-pitch="slow_ball">
+        🍃 慢速壞球 <small>(5)</small>
+      </button>
+      <button type="button" class="pitch-btn pitch-breaking" data-pitch="slow_breaking">
+        🌈 慢速變化球 <small>好壞隨機 (6)</small>
       </button>
     </div>
 

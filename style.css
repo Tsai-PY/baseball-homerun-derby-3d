@@ -412,36 +412,47 @@ html, body {
   transform: scale(0.96);
 }
 
+.pitch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(112px, 1fr));
+  gap: 7px;
+}
+
 .pitch-btn {
-  padding: 11px 18px;
-  border-radius: 12px;
+  padding: 9px 11px;
+  border-radius: 11px;
   border: none;
   color: #fff;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 148px;
+  white-space: nowrap;
   transition: transform 0.12s ease, filter 0.15s ease;
 }
 
 .pitch-btn small {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  opacity: 0.88;
+  opacity: 0.9;
   margin-top: 2px;
 }
 
 .pitch-strike {
   background: linear-gradient(135deg, #2563eb, #0284c7);
-  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.45);
+  box-shadow: 0 5px 14px rgba(2, 132, 199, 0.42);
 }
 
 .pitch-ball {
   background: linear-gradient(135deg, #7c3aed, #db2777);
-  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42);
+  box-shadow: 0 5px 14px rgba(124, 58, 237, 0.38);
+}
+
+.pitch-breaking {
+  background: linear-gradient(135deg, #0d9488, #059669);
+  box-shadow: 0 5px 14px rgba(13, 148, 136, 0.4);
 }
 
 .pitch-btn:disabled {
@@ -769,5 +780,6 @@ html, body {
   #radar-panel { display: none; }
   .stance-btn { padding: 8px 9px; font-size: 12px; }
   .swing-touch-btn { padding: 9px 12px; font-size: 13px; }
-  .pitch-btn { min-width: 124px; padding: 9px 12px; font-size: 13px; }
+  .pitch-grid { grid-template-columns: repeat(3, minmax(96px, 1fr)); gap: 5px; }
+  .pitch-btn { padding: 8px 6px; font-size: 12px; }
 }
